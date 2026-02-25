@@ -1,0 +1,60 @@
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Banking AI Agent – Docker Compose
+#
+# ⚠️  LM Studio runs NATIVELY on your machine (NOT in Docker).
+#     Before running docker compose up:
+#       1. Open LM Studio on your PC
+#       2. Load the Qwen3 model
+#       3. Go to Local Server tab → Start server on port 1234
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ─── Excel MCP Server ──────────────────────────────────────────────────────
+  excel-mcp:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+    container_name: excel-mcp
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+      - ./reports:/reports
+    environment:
+      - LOG_LEVEL=INFO
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ─── Banking Agent ─────────────────────────────────────────────────────────
+  agent:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.agent
+    container_name: banking-agent
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data:ro
+      - ./reports:/reports
+    environment:
+      - LM_STUDIO_BASE_URL=http://host.docker.internal:1234/v1
+      - MODEL_NAME=qwen3-8b
+      - MCP_SERVER_URL=http://excel-mcp:8000
+      - TRANSACTIONS_FILE=/data/transactions.xlsx
+      - REPORTS_DIR=/reports
+      - LOG_LEVEL=INFO
+    depends_on:
+      excel-mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3

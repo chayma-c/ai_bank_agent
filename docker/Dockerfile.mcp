@@ -1,0 +1,25 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Dockerfile.mcp
+# Excel MCP Server (FastAPI + openpyxl + pandas)
+# Build context: project root (banking-agent/)
+# ─────────────────────────────────────────────────────────────────────────────
+
+FROM python:3.11-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements.mcp.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY mcp_server/ ./mcp_server/
+
+RUN useradd -m -u 1000 mcpuser && chown -R mcpuser:mcpuser /app
+USER mcpuser
+
+EXPOSE 8000
+
+CMD ["uvicorn", "mcp_server.server:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]
